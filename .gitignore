@@ -45,3 +45,22 @@ rules.ninja
 data/users.txt
 build.ninja
 data/rest.db
+
+# Visual Studio
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.recipe
+*.ilk
+*.tlog/
+*.lastbuildstate
+*.dir/
+*.slnx
+
+# CMake и Visual Studio build folders
+out/
+Debug/
+Release/
+x64/

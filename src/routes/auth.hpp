@@ -176,12 +176,17 @@ namespace Auth {
             string np = jget(req.body, "new_password");
 
             JObj o;
-            if (target != name && !admin(role)) {
-                res.status = 403; o.str("error", "Forbidden");
-            } else if (np.size() < 4) {
+            auto u = db_row("SELECT role FROM users WHERE username=?;", {target});
+
+            if (np.size() < 4) {
                 res.status = 400; o.str("error", "Password too short");
+            } else if (u.empty()) {
+                res.status = 404; o.str("error", "User not found");
+            } else if (target != name && role != "owner" &&
+                    !(role == "admin" && u[0] == "user")) {
+                res.status = 403; o.str("error", "Forbidden");
             } else if (db_run("UPDATE users SET password=? WHERE username=?;",
-                              {hash_password(np), target})) {
+                            {hash_password(np), target})) {
                 write_log("SUCCESS", "Password changed: " + target);
                 o.str("status", "Password updated");
             } else {
@@ -190,8 +195,8 @@ namespace Auth {
             res.set_content(o.str(), "application/json");
         });
 
+
         // ─── 7. Удаление пользователя (admin/owner) ─────────────────────────
-                // ─── 7. Удаление пользователя (admin/owner) ─────────────────────────
         svr.Delete("/api/v1.1/auth/users", [](const Request& req, Response& res) {
             string role, name;
             if (!auth(req, role, name) || !admin(role)) { res.status = 403; return; }
@@ -199,15 +204,18 @@ namespace Auth {
             string target = jget(req.body, "username");
 
             JObj o;
-            // Защита от удаления владельца и пустого имени.
             if (target.empty() || target == "owner1") {
                 res.status = 400;
                 o.str("error", "Invalid target");
             }
-            // Проверяем, что пользователь существует, ДО удаления.
             else if (db_row("SELECT id FROM users WHERE username=?;", {target}).empty()) {
                 res.status = 404;
                 o.str("error", "User not found");
+            }
+            else if (role == "admin" && target != name &&
+                    db_row("SELECT id FROM users WHERE username=? AND role='user';", {target}).empty()) {
+                res.status = 403;
+                o.str("error", "Forbidden");
             }
             else if (db_run("DELETE FROM users WHERE username=?;", {target})) {
                 write_log("SUCCESS", "User deleted: " + target);
@@ -219,6 +227,8 @@ namespace Auth {
             }
             res.set_content(o.str(), "application/json");
         });
+
+
 
         // ─── 8. Logout ──────────────────────────────────────────────────────
         svr.Post("/api/v1.1/auth/logout", [](const Request& req, Response& res) {
