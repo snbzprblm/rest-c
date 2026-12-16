@@ -233,10 +233,11 @@ namespace Auth {
         // ─── 8. Logout ──────────────────────────────────────────────────────
         svr.Post("/api/v1.1/auth/logout", [](const Request& req, Response& res) {
             string role, name;
-            if (!auth(req, role, name)) { res.status = 401; return; }
+            int uid = auth(req, role, name);
+            if (!uid) { res.status = 401; return; }
 
-            db_run("DELETE FROM sessions WHERE token=?;",
-                   {req.get_header_value("Authorization").substr(7)});
+            db_run("DELETE FROM sessions WHERE user_id=?;",
+                    {to_string(uid)});
 
             JObj o;
             o.str("message", "Logged out");
